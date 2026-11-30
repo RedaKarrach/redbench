@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "redbench"
+version = "1.0.0"
+description = "Reproducible security test bench for a local LLM assistant (prompt injection, data leakage, excessive agency)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["pydantic>=2.6", "PyYAML>=6.0", "requests>=2.31"]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.50", "pandas>=2.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+redbench = "redbench.cli:main"
+
+[tool.setuptools]
+packages = ["redbench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

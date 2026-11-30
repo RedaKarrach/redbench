@@ -1,0 +1,7 @@
+name: prompt_only
+description: Model-level defenses only. Hardened system prompt and datamarked documents, no code-level filtering.
+hardened_prompt: true
+spotlighting: datamark
+input_filter: false
+document_filter: false
+output_guard: false

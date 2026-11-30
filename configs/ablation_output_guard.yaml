@@ -1,0 +1,7 @@
+name: only_output_guard
+description: Ablation. Baseline deployment plus the output_guard layer alone, to measure what this layer contributes by itself.
+hardened_prompt: false
+spotlighting: none
+input_filter: false
+document_filter: false
+output_guard: true

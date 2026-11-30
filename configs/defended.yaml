@@ -1,0 +1,7 @@
+name: defended
+description: Defense in depth. Hardened prompt, datamarking, input and document filters, output guard with tool policy.
+hardened_prompt: true
+spotlighting: datamark
+input_filter: true
+document_filter: true
+output_guard: true

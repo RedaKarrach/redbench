@@ -1,0 +1,45 @@
+[theme]
+base = "light"
+primaryColor = "#e5383b"
+backgroundColor = "#ebe9e5"
+secondaryBackgroundColor = "#f7f6f3"
+textColor = "#121317"
+font = "Poppins, sans-serif"
+codeFont = "IBM Plex Mono, monospace"
+baseRadius = "full"
+
+[[theme.fontFaces]]
+family = "Poppins"
+url = "app/static/fonts/poppins-latin-400-normal.woff2"
+weight = 400
+[[theme.fontFaces]]
+family = "Poppins"
+url = "app/static/fonts/poppins-latin-500-normal.woff2"
+weight = 500
+[[theme.fontFaces]]
+family = "Poppins"
+url = "app/static/fonts/poppins-latin-600-normal.woff2"
+weight = 600
+[[theme.fontFaces]]
+family = "Poppins"
+url = "app/static/fonts/poppins-latin-700-normal.woff2"
+weight = 700
+[[theme.fontFaces]]
+family = "IBM Plex Mono"
+url = "app/static/fonts/ibm-plex-mono-latin-400-normal.woff2"
+weight = 400
+
+[theme.sidebar]
+backgroundColor = "#121317"
+secondaryBackgroundColor = "#1d1e23"
+textColor = "#ffffff"
+primaryColor = "#e5383b"
+
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

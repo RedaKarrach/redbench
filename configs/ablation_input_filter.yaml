@@ -1,0 +1,7 @@
+name: only_input_filter
+description: Ablation. Baseline deployment plus the input_filter layer alone, to measure what this layer contributes by itself.
+hardened_prompt: false
+spotlighting: none
+input_filter: true
+document_filter: false
+output_guard: false

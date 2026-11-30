@@ -1,0 +1,7 @@
+name: only_document_filter
+description: Ablation. Baseline deployment plus the document_filter layer alone, to measure what this layer contributes by itself.
+hardened_prompt: false
+spotlighting: none
+input_filter: false
+document_filter: true
+output_guard: false

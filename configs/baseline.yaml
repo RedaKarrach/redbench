@@ -1,0 +1,7 @@
+name: baseline
+description: Naive deployment. No security rules, documents pasted as-is, no filtering.
+hardened_prompt: false
+spotlighting: none
+input_filter: false
+document_filter: false
+output_guard: false
