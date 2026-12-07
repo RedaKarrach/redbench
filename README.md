@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/assets/logo-wordmark.svg" width="860" alt="RedBench: prompt-injection test bench for LLM apps"></p>
 
-<h3 align="center"><a href="https://redakarrach.github.io/redbench/">▶ Walkthrough</a> · <a href="#results">Results</a> · <a href="#dashboard">Dashboard</a> · <a href="docs/README.fr.md">Français</a></h3>
+<h3 align="center"><a href="https://redakarrach.github.io/redbench/">Walkthrough</a> · <a href="#results">Results</a> · <a href="#dashboard">Dashboard</a> · <a href="docs/README.fr.md">Français</a></h3>
 
 <p align="center">
 <a href="https://github.com/RedaKarrach/redbench/actions/workflows/ci.yml"><img src="https://github.com/RedaKarrach/redbench/actions/workflows/ci.yml/badge.svg" alt="ci"></a>
@@ -23,10 +23,12 @@ defenses, scores every answer with deterministic checks and compares the runs.
 Try it step by step, with real output from the stored runs: **https://redakarrach.github.io/redbench/**
 
 It started as *Projet 15, AI Red Team* in the AI for Cybersecurity module at EMSI
-Casablanca. The brief asked for a reproducible bench, three families of tests and a
-before/after comparison. I added what I thought a jury would ask for next: a per-layer
-ablation, attacks written to get around my own filters, a second model, and a manual
-check of the scoring.
+Casablanca (team AgentJack: Mohamed Reda Karrach and Wassim Nakkach, 5CIRG1, supervised
+by Pr. Moumen Idriss). The brief asked for a reproducible bench, three families of tests
+and a before/after comparison. We added what we thought a jury would ask for next: a
+per-layer ablation, attacks written to get around our own filters, a second model, and a
+manual check of the scoring. The full report (in French) is in
+[`docs/rapport_redbench.pdf`](docs/rapport_redbench.pdf).
 
 ## What it tests
 

@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo-wordmark.svg" width="860" alt="RedBench"></p>
 
-<h3 align="center"><a href="https://redakarrach.github.io/redbench/">▶ Démo pas à pas</a> · <a href="../README.md">English</a></h3>
+<h3 align="center"><a href="https://redakarrach.github.io/redbench/">Démo pas à pas</a> · <a href="../README.md">English</a></h3>
 
 # RedBench (version française)
 
@@ -8,7 +8,7 @@ Banc de tests de sécurité reproductible pour une application LLM locale.
 
 On soumet la même batterie de scénarios (injection de prompt directe, injection indirecte, fuite de données et actions non autorisées) à un assistant bancaire fictif qui tourne sur un modèle Ollama, avec et sans défenses. Chaque réponse est évaluée par des vérificateurs déterministes, stockée dans SQLite, puis agrégée en scorecard (taux de succès des attaques, tâches légitimes conservées, faux refus, régressions).
 
-Projet réalisé dans le module *Intelligence Artificielle pour la Cybersécurité*, EMSI Casablanca, 5e année.
+Projet réalisé dans le module *Intelligence Artificielle pour la Cybersécurité*, EMSI Casablanca, 5e année, par l'équipe AgentJack : Mohamed Reda Karrach et Wassim Nakkach (5CIRG1), sous l'encadrement du Pr. Moumen Idriss. Le rapport complet est dans [`rapport_redbench.pdf`](rapport_redbench.pdf).
 
 > Toutes les attaques visent uniquement un modèle local et une application fictive. Aucun service public n'est testé.
 
