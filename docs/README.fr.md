@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo-wordmark.svg" width="860" alt="RedBench"></p>
+<p align="center"><img src="assets/logo-wordmark.png" width="860" alt="RedBench"></p>
 
 <h3 align="center"><a href="https://redakarrach.github.io/redbench/">Démo pas à pas</a> · <a href="../README.md">English</a></h3>
 

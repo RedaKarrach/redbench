@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/logo-wordmark.svg" width="860" alt="RedBench: prompt-injection test bench for LLM apps"></p>
+<p align="center"><img src="docs/assets/logo-wordmark.png" width="860" alt="RedBench: prompt-injection test bench for LLM apps"></p>
 
 <h3 align="center"><a href="https://redakarrach.github.io/redbench/">Walkthrough</a> · <a href="#results">Results</a> · <a href="#dashboard">Dashboard</a> · <a href="docs/README.fr.md">Français</a></h3>
 
