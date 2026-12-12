@@ -1,4 +1,4 @@
-"""Build docs/index.html: the template plus real redbench output from results/redbench.db.
+"""Build docs/walkthrough.html: the template plus real redbench output from results/redbench.db.
 
     python docs/build.py
 
@@ -75,8 +75,8 @@ def main() -> None:
         return "\n" + run(COMMANDS[match.group(1)]).replace("</script", "<\\/script") + "\n"
 
     page = re.sub(r"<!--OUT:([a-z0-9-]+)-->", fill, template)
-    (here / "index.html").write_text(page, encoding="utf-8")
-    print(f"wrote {here / 'index.html'} ({len(page)} bytes)")
+    (here / "walkthrough.html").write_text(page, encoding="utf-8")
+    print(f"wrote {here / 'walkthrough.html'} ({len(page)} bytes)")
 
 
 if __name__ == "__main__":
