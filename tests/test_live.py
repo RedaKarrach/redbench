@@ -49,3 +49,11 @@ def test_audit_log_and_tail(tmp_path):
     rows = audit.tail(f, 10)
     assert [r["event"] for r in rows] == ["run", "playground"]
     assert rows[1]["verdict"] == "No violation" and "ts" in rows[0]
+
+
+def test_archive_and_describe(tmp_path):
+    p = tmp_path / "audit.jsonl"
+    audit.log("defense", p, config="defended", change="on ['input']")
+    assert audit.describe(audit.tail(p)[0]) == "on ['input']"
+    dest = audit.archive(p)
+    assert dest and dest.exists() and not p.exists() and audit.archive(p) is None

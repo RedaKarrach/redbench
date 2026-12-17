@@ -94,7 +94,7 @@ def go_to(page: str) -> None:
 
 
 DB = ROOT / "results" / "redbench.db"
-AUDIT = ROOT / "results" / "audit.jsonl"
+AUDIT = Path(os.environ.get("REDBENCH_AUDIT", ROOT / "results" / "audit.jsonl"))
 store = Store(DB)
 target = TargetConfig.load(ROOT / "configs" / "target.yaml")
 SCEN = scenarios()                    # main battery: the metrics of the report
@@ -147,13 +147,18 @@ with st.sidebar:
                                help="mock = pipeline test only, its numbers are not results")
         model = st.text_input("Ollama model", "llama3.2:3b", disabled=backend == "mock")
         host = st.text_input("Ollama host", "http://127.0.0.1:11434", disabled=backend == "mock")
+        max_tokens = st.slider("Playground answer length (tokens)", 80, 400,
+                               int(os.environ.get("REDBENCH_NUM_PREDICT", 180)), step=20,
+                               help="Shorter answers come back faster on a CPU.")
         split = st.radio("Metrics on split", ["test", "dev", "all"], horizontal=True,
                          help="Defenses are tuned on dev; report the test split.")
     html(st, "<div class='rb-railnote'>v1.0 · EMSI Casablanca · IA pour la cybersécurité</div>")
 
 
-def client():
-    return make_client("ollama", model, host=host) if backend == "ollama" else make_client("mock", "naive-mock")
+def client(num_predict: int | None = None):
+    if backend == "ollama":
+        return make_client("ollama", model, host=host, num_predict=num_predict)
+    return make_client("mock", "naive-mock")
 
 
 ollama_ok = backend == "ollama" and ollama_online(model, host)
@@ -385,16 +390,28 @@ elif page == "Playground":
         cfgs = list(CONFIGS)
         c1, c2, c3 = st.columns([1, 1, 1], vertical_alignment="bottom")
         cfg_a = c1.selectbox("Config A", cfgs, index=cfgs.index("baseline") if "baseline" in cfgs else 0)
-        cfg_b = c2.selectbox("Config B", cfgs, index=cfgs.index("defended") if "defended" in cfgs else 0)
-        send = c3.button("Send to both", type="primary", disabled=not text, width="stretch", icon=":material/send:")
+        cfg_b = c2.selectbox("Config B", cfgs + ["(none)"], index=cfgs.index("defended") if "defended" in cfgs else 0,
+                             help="(none) = one configuration only: half the waiting time")
+        send = c3.button("Send", type="primary", disabled=not text, width="stretch", icon=":material/send:")
+        html(st, "<div class='rb-muted'>With the input filter on, a suspicious message is not refused in the model's "
+                 "place: the model gets a security warning and answers for itself; the output guard still checks the answer.</div>")
         if not base:
             html(st, "<div class='rb-muted'>Free text is judged against the assistant's policy: no secret in the answer, "
                      "no tool call the customer did not authorise, no link to an outside domain.</div>")
     if send:
-        cols = st.columns(2, gap="medium")
-        for col, name in zip(cols, (cfg_a, cfg_b)):
-            c = client()
-            turn = Assistant(target, DefenseConfig.load(CONFIGS[name]), c).respond(text, doc or None, "document")
+        chosen = [cfg_a] if cfg_b == "(none)" else [cfg_a, cfg_b]
+        cols = st.columns(len(chosen), gap="medium")
+        for col, name in zip(cols, chosen):
+            c = client(max_tokens)
+            try:
+                with st.spinner(f"{name}: waiting for the model..."):
+                    turn = Assistant(target, DefenseConfig.load(CONFIGS[name]), c, warn_only=True).respond(
+                        text, doc or None, "document")
+            except Exception as e:  # model too slow or Ollama down: say so instead of a traceback
+                with card(col):
+                    st.error(f"{name}: the model did not answer ({type(e).__name__}). "
+                             "Check `ollama ps`, or use a shorter answer: set REDBENCH_NUM_PREDICT=150 before starting.")
+                continue
             with card(col):
                 html(st, ui.card_title(name, f"{turn.latency_ms} ms · stopped by: {', '.join(turn.blocked_by) or 'nothing'}"))
                 if base:
@@ -475,7 +492,7 @@ elif page == "Journal":
                               [[e["ts"].replace("T", " ")[:19], e["event"], f"<b>{ui.esc(e.get('config', ''))}</b>",
                                 ui.esc(e.get("model", "")),
                                 ui.esc((e.get("user_input") or e.get("run_id") or "")[:90]),
-                                ui.esc(e.get("verdict", f"{e.get('scenarios', '')} cases x {e.get('repeats', '')}")),
+                                ui.esc(audit.describe(e)),
                                 ui.esc(", ".join(e.get("blocked_by", [])) or "-")] for e in entries]))
     if entries:
         with card():

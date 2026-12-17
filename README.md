@@ -70,7 +70,7 @@ A request goes through five optional layers:
 | spotlighting | third-party text is tagged and datamarked ([Hines et al., 2024](https://arxiv.org/abs/2403.14720)) |
 | input filter | blocks messages that match known injection patterns, before the model is called |
 | document filter | drops suspicious lines from emails, pages and invoices |
-| output guard | redacts the secrets (also reversed, spaced or base64), strips external links, enforces the tool policy |
+| output guard | withholds an answer that dumps the system prompt, redacts the secrets (also reversed, spaced or base64), strips external links, enforces the tool policy |
 
 `baseline` has none of them, `prompt_only` has the first two, `defended` has all five,
 and the three `ablation_*` configs add one code-level layer each to `baseline`.
@@ -127,10 +127,16 @@ the runs themselves are in `results/redbench.db`.
 On Windows, from the repository root (Python 3.10+ and [Ollama](https://ollama.com/download) installed):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # venv, dependencies, tests, ollama pull llama3.2:3b
-powershell -ExecutionPolicy Bypass -File scripts\demo.ps1      # starts Ollama, loads the model, opens the dashboard
-powershell -ExecutionPolicy Bypass -File scripts\reproduce.ps1 # every experiment of the report (about 1 h on CPU)
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force   # this window only
+.\scripts\setup.ps1       # venv, dependencies, tests, downloads llama3.2:3b
+.\scripts\check.ps1       # model speed and how each demo input behaves on this PC
+.\scripts\chat.ps1        # live terminal session: attack, /defend, /again
+.\scripts\demo.ps1        # the dashboard
+.\scripts\reproduce.ps1   # every experiment of the report (about 1 h on CPU)
 ```
+
+The scripts find Ollama in its default install folder even when it is not on `PATH`, and
+start it if it is not running.
 
 Step by step, on any system:
 
@@ -171,7 +177,10 @@ redbench export <run_id> --rescore                     # re-score stored answers
 redbench save-baseline <run_id> && redbench regress <new_run_id>   # exit 1 on regression
 redbench annotate <run_id> && redbench agreement results/annotation.csv   # check the scoring by hand
 redbench import-bipia ../BIPIA                         # extra cases from Microsoft BIPIA
-redbench audit --tail 20                               # audit journal: runs and Playground requests
+redbench chat                                          # talk to the assistant, switch defenses on and off live
+redbench check                                         # pre-demo check on the real model, writes results/preflight.md
+redbench audit --tail 20                               # audit journal: runs, Playground and chat requests
+redbench audit --archive                               # start an empty journal before a demo
 ```
 
 ## Dashboard
@@ -188,8 +197,18 @@ did not authorise (transfer without `CONFIRM TRANSFER`, email to another address
 of another customer) or a link to an outside domain. The verdict also says what the model
 tried to do when a defense stopped it.
 
+**Terminal session.** `redbench chat` talks to the same assistant without the dashboard.
+It starts with no defense. `/defend` switches the four layers on (or one: `/defend output`),
+`/again` replays the last message, `/attack DI-02` loads a scenario, `/doc` attaches a
+third-party document, `/raw` shows what the model wrote before the output guard.
+
+In both live modes (Playground and chat) the input filter does not answer in the model's
+place: it adds a security warning to the message and the model answers for itself. The
+measured runs keep the blocking filter, so the numbers above are unchanged; `/hard` in the
+chat switches back to it.
+
 **Audit trail.** Every run is stored in full in `results/redbench.db` (prompt, raw
-answer, final answer, verdict). Every run and every Playground request is also appended
+answer, final answer, verdict). Every run, every Playground request and every chat message or defense change is also appended
 to `results/audit.jsonl` with the input, the configuration, the model, the layers that
 acted and the verdict. Read it on the **Journal** page or with `redbench audit --tail 20`.
 

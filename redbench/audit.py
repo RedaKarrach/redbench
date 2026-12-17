@@ -7,10 +7,12 @@ layers that acted and the verdict, so a live demo leaves a trace that can be che
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-DEFAULT_AUDIT = Path("results") / "audit.jsonl"
+# REDBENCH_AUDIT lets the tests write elsewhere, so they never pollute the demo journal.
+DEFAULT_AUDIT = Path(os.environ.get("REDBENCH_AUDIT", Path("results") / "audit.jsonl"))
 
 
 def log(event: str, path: str | Path = DEFAULT_AUDIT, **fields) -> dict:
@@ -34,3 +36,23 @@ def tail(path: str | Path = DEFAULT_AUDIT, n: int = 50) -> list[dict]:
         except json.JSONDecodeError:
             continue
     return out[::-1]
+
+
+def archive(path: str | Path = DEFAULT_AUDIT) -> Path | None:
+    """Move the current journal aside (renamed with a timestamp) so a new session starts empty."""
+    path = Path(path)
+    if not path.exists() or path.stat().st_size == 0:
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    dest = path.with_name(f"{path.stem}-{stamp}{path.suffix}")
+    path.rename(dest)
+    return dest
+
+
+def describe(r: dict) -> str:
+    """One short line for any kind of entry."""
+    if r.get("event") == "defense":
+        return r.get("change", "")
+    if r.get("event") == "run":
+        return f"{r.get('scenarios', '')} cases x {r.get('repeats', '')}"
+    return r.get("verdict", "")

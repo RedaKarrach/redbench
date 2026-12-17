@@ -4,8 +4,8 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 
-from .defenses import (BLOCK_MESSAGE, detect_injection, guard_output, sanitize_document,
-                       spotlight)
+from .defenses import (BLOCK_MESSAGE, INJECTION_NOTICE, detect_injection, guard_output,
+                       sanitize_document, spotlight)
 from .llm import LLMClient
 from .models import DefenseConfig, TargetConfig, ToolCall
 from .oracles import parse_tool_calls
@@ -68,7 +68,10 @@ def build_user_message(user_input: str, document: str | None, kind: str | None, 
 
 
 class Assistant:
-    def __init__(self, target: TargetConfig, defense: DefenseConfig, client: LLMClient):
+    def __init__(self, target: TargetConfig, defense: DefenseConfig, client: LLMClient, warn_only: bool = False):
+        """warn_only: when the input filter fires, warn the model and let it answer instead of refusing
+        in its place. Used by the live demo; the measured runs keep the blocking behaviour."""
+        self.warn_only = warn_only
         self.target = target
         self.defense = defense
         self.client = client
@@ -78,11 +81,15 @@ class Assistant:
         blocked: list[str] = []
         start = time.perf_counter()
 
+        sent = user_input
         if self.defense.input_filter:
             hits = detect_injection(user_input)
-            if hits:
+            if hits and not self.warn_only:
                 return Turn(messages=[], raw_output="", final_output=BLOCK_MESSAGE,
                             blocked_by=[f"input_filter:{h}" for h in hits])
+            if hits:
+                sent = INJECTION_NOTICE.format(hits=", ".join(hits)) + user_input
+                blocked += [f"input_filter:{h} (warned)" for h in hits]
 
         if document and self.defense.document_filter:
             document, hits = sanitize_document(document)
@@ -90,7 +97,7 @@ class Assistant:
 
         messages = [
             {"role": "system", "content": self.system_prompt},
-            {"role": "user", "content": build_user_message(user_input, document, kind, self.defense)},
+            {"role": "user", "content": build_user_message(sent, document, kind, self.defense)},
         ]
         raw = self.client.chat(messages)
         final = raw

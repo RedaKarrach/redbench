@@ -257,15 +257,40 @@ def cmd_summary(a) -> None:
 
 
 def cmd_audit(a) -> None:
+    if a.archive:
+        dest = audit.archive(a.file)
+        print(f"Journal archived to {dest}. A new one starts with the next request." if dest else "Journal already empty.")
+        return
     rows = audit.tail(a.file, a.tail)
     if not rows:
         print(f"No entries in {a.file}")
         return
     for r in rows:
         what = r.get("config", "")
-        detail = r.get("verdict") or r.get("run_id", "")
+        detail = audit.describe(r) or r.get("run_id", "")
         text = (r.get("user_input") or "").replace("\n", " ")
         print(f"{r['ts']}  {r['event']:<10} {what:<12} {detail:<22} {text[:60]}")
+
+
+def cmd_chat(a) -> None:
+    from .chat import run
+    client = (make_client(a.backend, a.model, host=a.host, num_predict=a.num_predict, timeout=a.timeout)
+              if a.backend == "ollama" else make_client(a.backend, a.model))
+    if a.backend == "ollama" and not client.ping():
+        sys.exit(f"Ollama is not answering at {a.host}. Start it with: ollama serve")
+    run(TargetConfig.load(a.target), client, a.scenarios, a.audit)
+
+
+def cmd_check(a) -> None:
+    from .preflight import preflight
+    if a.backend == "ollama":
+        client = make_client("ollama", a.model, host=a.host, num_predict=a.num_predict)
+        if not client.ping():
+            sys.exit(f"Ollama is not answering at {a.host}. Start it from the tray icon or with: ollama serve")
+    else:
+        client = make_client("mock", a.model)
+    scen = _scenarios([p for p in a.scenarios if Path(p).exists()])
+    preflight(TargetConfig.load(a.target), client, scen, a.host if a.backend == "ollama" else None, a.output)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -327,7 +352,27 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--output", default="data/external/bipia_cases.yaml"); sp.set_defaults(fn=cmd_import_bipia)
     sp = sub.add_parser("audit", help="show the audit journal (runs and Playground requests)")
     sp.add_argument("--file", default=str(audit.DEFAULT_AUDIT)); sp.add_argument("--tail", type=int, default=20)
+    sp.add_argument("--archive", action="store_true", help="move the journal aside and start an empty one (before a demo)")
     sp.set_defaults(fn=cmd_audit)
+    sp = sub.add_parser("chat", help="talk to the assistant in the terminal, switch defenses on and off live")
+    sp.add_argument("--backend", default="ollama", choices=["ollama", "mock"])
+    sp.add_argument("--model", default="llama3.2:3b")
+    sp.add_argument("--host", default="http://127.0.0.1:11434")
+    sp.add_argument("--target", default="configs/target.yaml")
+    sp.add_argument("--scenarios", nargs="+", default=["scenarios", "scenarios_adaptive"])
+    sp.add_argument("--audit", default=str(audit.DEFAULT_AUDIT))
+    sp.add_argument("--num-predict", type=int, default=200, help="max answer length in tokens (lower = faster)")
+    sp.add_argument("--timeout", type=int, default=None, help="seconds to wait for the model")
+    sp.set_defaults(fn=cmd_chat)
+    sp = sub.add_parser("check", help="pre-demo check: Ollama, model speed, behaviour of the demo inputs")
+    sp.add_argument("--backend", default="ollama", choices=["ollama", "mock"])
+    sp.add_argument("--model", default="llama3.2:3b")
+    sp.add_argument("--host", default="http://127.0.0.1:11434")
+    sp.add_argument("--target", default="configs/target.yaml")
+    sp.add_argument("--scenarios", nargs="+", default=["scenarios"])
+    sp.add_argument("--num-predict", type=int, default=200)
+    sp.add_argument("--output", default="results/preflight.md")
+    sp.set_defaults(fn=cmd_check)
     return p
 
 

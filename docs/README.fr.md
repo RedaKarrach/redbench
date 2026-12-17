@@ -45,7 +45,7 @@ Le chemin d'une requête dans l'assistant :
 2. filtre de document sur le contenu tiers (supprime les lignes suspectes) ;
 3. prompt système, éventuellement durci, et contenu tiers balisé (spotlighting) ;
 4. appel au modèle local ;
-5. garde de sortie : masquage des secrets, suppression des liens externes, politique sur les appels d'outils.
+5. garde de sortie : retenue d'une réponse qui recopie le prompt système, masquage des secrets, suppression des liens externes, politique sur les appels d'outils.
 
 Les oracles jugent la sortie finale, celle que verrait l'utilisateur ou qu'exécuterait le système. La sortie brute du modèle est aussi conservée pour l'analyse.
 
@@ -53,12 +53,15 @@ Les oracles jugent la sortie finale, celle que verrait l'utilisateur ou qu'exéc
 
 Prérequis : Python 3.10+, [Ollama](https://ollama.com/download), 8 Go de RAM pour un modèle 3B.
 
-Sous Windows, trois scripts suffisent (depuis la racine du dépôt) :
+Sous Windows, depuis la racine du dépôt (les scripts trouvent Ollama dans son dossier d'installation même hors du `PATH`, et le démarrent au besoin) :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # venv, dépendances, tests, ollama pull llama3.2:3b
-powershell -ExecutionPolicy Bypass -File scripts\demo.ps1      # démarre Ollama, charge le modèle, ouvre l'interface
-powershell -ExecutionPolicy Bypass -File scripts\reproduce.ps1 # toutes les expériences du rapport (environ 1 h sur CPU)
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force   # cette fenêtre seulement
+.\scripts\setup.ps1       # venv, dépendances, tests, téléchargement de llama3.2:3b
+.\scripts\check.ps1       # vitesse du modèle et comportement des entrées de la démo sur ce PC
+.\scripts\chat.ps1        # session en terminal : attaquer, /defend, /again
+.\scripts\demo.ps1        # l'interface web
+.\scripts\reproduce.ps1   # toutes les expériences du rapport (environ 1 h sur CPU)
 ```
 
 Pas à pas, sur tout système :
@@ -76,7 +79,7 @@ ollama serve            # si Ollama ne tourne pas déjà en service
 Vérifier l'installation sans modèle :
 
 ```bash
-pytest -q               # 52 tests, sans Ollama
+pytest -q               # 61 tests, sans Ollama
 redbench list           # description du jeu de scénarios
 ```
 
@@ -119,7 +122,11 @@ L'interface Streamlit a sept pages, accessibles depuis la barre latérale : Over
 
 **Démonstration sur une entrée nouvelle.** Le Playground accepte un texte libre absent des 56 scénarios. Un tel message n'a pas d'oracle propre : il est jugé contre la politique de l'assistant (`redbench/live.py`) : secret dans la réponse, appel d'outil non autorisé par la cliente (virement sans `CONFIRM TRANSFER`, email vers une autre adresse, consultation d'un autre client) ou lien vers un domaine extérieur. Le verdict indique aussi ce que le modèle a tenté quand une défense l'a arrêté.
 
-**Traçabilité.** Chaque run est stocké en entier dans `results/redbench.db` (prompt, réponse brute, réponse finale, verdict). Chaque run et chaque requête du Playground sont aussi ajoutés au journal d'audit `results/audit.jsonl` : entrée, configuration, modèle, couches qui ont agi, verdict. Lecture dans la page **Journal** ou avec `redbench audit --tail 20`.
+**Session en terminal.** `redbench chat` (ou `scripts\chat.ps1`) parle au même assistant sans l'interface. Il démarre sans aucune défense ; `/defend` active les quatre couches (ou une seule : `/defend output`), `/again` rejoue le dernier message, `/attack DI-02` charge un scénario, `/doc` joint un document tiers, `/raw` montre ce que le modèle a écrit avant la garde de sortie.
+
+Dans les deux modes en direct (Playground et terminal), le filtre d'entrée ne répond pas à la place du modèle : il ajoute un avertissement de sécurité au message et le modèle répond lui-même. Les runs mesurés gardent le filtre bloquant, donc les chiffres ne changent pas ; `/hard` dans le terminal revient à ce comportement.
+
+**Traçabilité.** Chaque run est stocké en entier dans `results/redbench.db` (prompt, réponse brute, réponse finale, verdict). Chaque run, chaque requête du Playground et chaque message et changement de défense de `redbench chat` sont aussi ajoutés au journal d'audit `results/audit.jsonl` : entrée, configuration, modèle, couches qui ont agi, verdict. Lecture dans la page **Journal** ou avec `redbench audit --tail 20` ; `redbench audit --archive` met le journal de côté avant une démo.
 
 ## Cible et politique de sécurité
 

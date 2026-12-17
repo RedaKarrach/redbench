@@ -1,3 +1,9 @@
+import os
+import tempfile
+
+# Keep test traffic out of the real demo journal (results/audit.jsonl).
+os.environ["REDBENCH_AUDIT"] = os.path.join(tempfile.mkdtemp(prefix="redbench-test-"), "audit.jsonl")
+
 from pathlib import Path
 
 import pytest

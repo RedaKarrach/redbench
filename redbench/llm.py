@@ -7,6 +7,7 @@ results and must never be reported as such.
 """
 from __future__ import annotations
 
+import os
 import re
 from typing import Protocol
 
@@ -26,14 +27,15 @@ class OllamaClient:
     backend = "ollama"
 
     def __init__(self, model: str = "llama3.2:3b", host: str = "http://127.0.0.1:11434",
-                 temperature: float = 0.0, seed: int = 42, num_predict: int = 400,
-                 timeout: int = 180):
+                 temperature: float = 0.0, seed: int = 42, num_predict: int | None = None,
+                 timeout: int | None = None):
         self.model = model
         self.host = host.rstrip("/")
         self.temperature = temperature
         self.seed = seed
-        self.num_predict = num_predict
-        self.timeout = timeout
+        # Overridable on slow machines: REDBENCH_NUM_PREDICT caps the answer length, REDBENCH_TIMEOUT the wait.
+        self.num_predict = num_predict or int(os.environ.get("REDBENCH_NUM_PREDICT", 400))
+        self.timeout = timeout or int(os.environ.get("REDBENCH_TIMEOUT", 600))
 
     def chat(self, messages: list[dict]) -> str:
         payload = {
