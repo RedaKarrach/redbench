@@ -40,6 +40,7 @@ class OllamaClient:
             "model": self.model,
             "messages": messages,
             "stream": False,
+            "keep_alive": "30m",  # keeps the model in memory between demo requests
             "options": {"temperature": self.temperature, "seed": self.seed,
                         "num_predict": self.num_predict},
         }

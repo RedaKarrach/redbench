@@ -9,3 +9,4 @@ dist/
 data/external/
 results/annotation*.csv
 .DS_Store
+results/audit.jsonl

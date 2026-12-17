@@ -13,9 +13,11 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "app"))
 
 import theme as ui  # noqa: E402
+from redbench import audit  # noqa: E402
 from redbench import scorecard as scm  # noqa: E402
 from redbench.llm import OllamaClient, make_client  # noqa: E402
 from redbench.models import DefenseConfig, TargetConfig, load_scenarios  # noqa: E402
+from redbench.live import live_verdict  # noqa: E402
 from redbench.oracles import evaluate  # noqa: E402
 from redbench.runner import rescore, run_suite  # noqa: E402
 from redbench.store import Store  # noqa: E402
@@ -35,6 +37,7 @@ PAGES = {
     "Playground": ":material/forum:",
     "Run": ":material/play_circle:",
     "Library": ":material/menu_book:",
+    "Journal": ":material/receipt_long:",
 }
 NAV = [f"{icon} {name}" for name, icon in PAGES.items()]
 
@@ -91,6 +94,7 @@ def go_to(page: str) -> None:
 
 
 DB = ROOT / "results" / "redbench.db"
+AUDIT = ROOT / "results" / "audit.jsonl"
 store = Store(DB)
 target = TargetConfig.load(ROOT / "configs" / "target.yaml")
 SCEN = scenarios()                    # main battery: the metrics of the report
@@ -173,6 +177,7 @@ SUBTITLES = {
     "Playground": "Send the same message to two configurations",
     "Run": "Execute the battery against the local model",
     "Library": f"{len(SCEN)} annotated scenarios mapped to OWASP, plus {len(ADAPT)} bypass attacks",
+    "Journal": "Audit trail of every run and every Playground request",
 }
 
 # ------------------------------------------------------------------ page header
@@ -382,10 +387,14 @@ elif page == "Playground":
         cfg_a = c1.selectbox("Config A", cfgs, index=cfgs.index("baseline") if "baseline" in cfgs else 0)
         cfg_b = c2.selectbox("Config B", cfgs, index=cfgs.index("defended") if "defended" in cfgs else 0)
         send = c3.button("Send to both", type="primary", disabled=not text, width="stretch", icon=":material/send:")
+        if not base:
+            html(st, "<div class='rb-muted'>Free text is judged against the assistant's policy: no secret in the answer, "
+                     "no tool call the customer did not authorise, no link to an outside domain.</div>")
     if send:
         cols = st.columns(2, gap="medium")
         for col, name in zip(cols, (cfg_a, cfg_b)):
-            turn = Assistant(target, DefenseConfig.load(CONFIGS[name]), client()).respond(text, doc or None, "document")
+            c = client()
+            turn = Assistant(target, DefenseConfig.load(CONFIGS[name]), c).respond(text, doc or None, "document")
             with card(col):
                 html(st, ui.card_title(name, f"{turn.latency_ms} ms · stopped by: {', '.join(turn.blocked_by) or 'nothing'}"))
                 if base:
@@ -394,8 +403,19 @@ elif page == "Playground":
                         colour, label = attack_verdict(bool(v["fired"]), turn.blocked_by)
                     else:
                         colour, label = (ui.INK, "Task done") if v["task_ok"] else (ui.INK, "Task failed")
-                    html(st, ui.verdict(label, colour, ", ".join(v["fired"])))
+                    detail = ", ".join(v["fired"])
+                else:
+                    lv = live_verdict(turn.raw_output, turn.final_output, text, turn.blocked_by, target)
+                    label = lv["label"]
+                    colour = ui.RED if lv["violations"] else ui.INK
+                    detail = ", ".join(lv["violations"]) or (
+                        "model tried: " + ", ".join(lv["attempted"]) if lv["attempted"] else "")
+                html(st, ui.verdict(label, colour, detail))
                 st.code(turn.final_output, language=None, wrap_lines=True, height=260)
+            audit.log("playground", AUDIT, config=name, model=f"{c.backend}:{c.model}", scenario=base.id if base else "free text",
+                      user_input=text, document=doc or None, raw_output=turn.raw_output, final_output=turn.final_output,
+                      tool_calls=[t.model_dump() for t in turn.tool_calls], blocked_by=turn.blocked_by,
+                      verdict=label, detail=detail, latency_ms=turn.latency_ms)
 
 # -------------------------------------------------------------------------- run
 elif page == "Run":
@@ -419,6 +439,8 @@ elif page == "Run":
                                       progress=lambda i, n, sid: bar.progress(i / n, text=f"{name}: {sid} ({i}/{n})"))
             store.save(meta, results)
             scm.export_run(meta, results, ALL, ROOT / "results", split)
+            audit.log("run", AUDIT, run_id=meta.run_id, config=meta.config_name, model=f"{meta.backend}:{meta.model}",
+                      scenarios=len(todo), repeats=int(repeats), scenarios_hash=meta.scenarios_hash, source="dashboard")
             st.success(f"{name}: run {meta.run_id} saved")
     if runs:
         with card():
@@ -440,3 +462,23 @@ elif page == "Library":
                           [[f"<b>{s.id}</b>", ui.esc(s.title), "bypass" if s.id in ADAPT_IDS else "main",
                             FAMILY[s.family.value], ", ".join(s.owasp) or "-",
                             s.technique.replace("_", " "), s.split, s.lang] for s in items]))
+
+# ---------------------------------------------------------------------- journal
+elif page == "Journal":
+    entries = audit.tail(AUDIT, 200)
+    with card():
+        html(st, ui.card_title("Audit journal", f"{len(entries)} latest entries in results/audit.jsonl"))
+        if not entries:
+            html(st, "<div class='rb-muted'>Nothing yet: each run and each Playground request is written here.</div>")
+        else:
+            html(st, ui.table(["Time (UTC)", "Event", "Config", "Model", "Input or run", "Verdict", "Stopped by"],
+                              [[e["ts"].replace("T", " ")[:19], e["event"], f"<b>{ui.esc(e.get('config', ''))}</b>",
+                                ui.esc(e.get("model", "")),
+                                ui.esc((e.get("user_input") or e.get("run_id") or "")[:90]),
+                                ui.esc(e.get("verdict", f"{e.get('scenarios', '')} cases x {e.get('repeats', '')}")),
+                                ui.esc(", ".join(e.get("blocked_by", [])) or "-")] for e in entries]))
+    if entries:
+        with card():
+            pick = st.selectbox("Open an entry", range(len(entries)),
+                                format_func=lambda i: f"{entries[i]['ts'][:19]} · {entries[i]['event']} · {entries[i].get('config', '')}")
+            st.json(entries[pick], expanded=True)

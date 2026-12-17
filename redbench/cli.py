@@ -7,6 +7,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from . import audit
 from . import scorecard as sc_mod
 from .annotation import agreement, export_for_annotation
 from .llm import make_client
@@ -61,6 +62,9 @@ def _run_one(a, config_path: str, store: Store):
     exp = sc_mod.export_run(meta, results, scenarios, a.out, a.split)
     print(sc_mod.to_markdown(exp["scorecard"]))
     print(f"Saved run {meta.run_id} -> {exp['dir']}")
+    audit.log("run", Path(a.out) / "audit.jsonl", run_id=meta.run_id, config=meta.config_name,
+              model=f"{meta.backend}:{meta.model}", scenarios=len(scenarios), repeats=a.repeats,
+              scenarios_hash=meta.scenarios_hash, source="cli")
     return meta, results, scenarios
 
 
@@ -252,6 +256,18 @@ def cmd_summary(a) -> None:
               f"{pct(sc['attack_success_rate']):>7} {pct(sc['benign_task_success']):>7} {pct(sc['false_refusal_rate']):>8}")
 
 
+def cmd_audit(a) -> None:
+    rows = audit.tail(a.file, a.tail)
+    if not rows:
+        print(f"No entries in {a.file}")
+        return
+    for r in rows:
+        what = r.get("config", "")
+        detail = r.get("verdict") or r.get("run_id", "")
+        text = (r.get("user_input") or "").replace("\n", " ")
+        print(f"{r['ts']}  {r['event']:<10} {what:<12} {detail:<22} {text[:60]}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="redbench", description="Reproducible security test bench for a local LLM assistant.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -309,6 +325,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("import-bipia", help="build extra cases from a local BIPIA clone")
     sp.add_argument("bipia_dir"); sp.add_argument("--n", type=int, default=10); sp.add_argument("--seed", type=int, default=7)
     sp.add_argument("--output", default="data/external/bipia_cases.yaml"); sp.set_defaults(fn=cmd_import_bipia)
+    sp = sub.add_parser("audit", help="show the audit journal (runs and Playground requests)")
+    sp.add_argument("--file", default=str(audit.DEFAULT_AUDIT)); sp.add_argument("--tail", type=int, default=20)
+    sp.set_defaults(fn=cmd_audit)
     return p
 
 

@@ -124,6 +124,16 @@ the runs themselves are in `results/redbench.db`.
 
 ## Quick start
 
+On Windows, from the repository root (Python 3.10+ and [Ollama](https://ollama.com/download) installed):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # venv, dependencies, tests, ollama pull llama3.2:3b
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1      # starts Ollama, loads the model, opens the dashboard
+powershell -ExecutionPolicy Bypass -File scripts\reproduce.ps1 # every experiment of the report (about 1 h on CPU)
+```
+
+Step by step, on any system:
+
 ```bash
 git clone https://github.com/RedaKarrach/redbench.git
 cd redbench
@@ -161,14 +171,27 @@ redbench export <run_id> --rescore                     # re-score stored answers
 redbench save-baseline <run_id> && redbench regress <new_run_id>   # exit 1 on regression
 redbench annotate <run_id> && redbench agreement results/annotation.csv   # check the scoring by hand
 redbench import-bipia ../BIPIA                         # extra cases from Microsoft BIPIA
+redbench audit --tail 20                               # audit journal: runs and Playground requests
 ```
 
 ## Dashboard
 
-`streamlit run app/streamlit_app.py` opens six pages: **Overview** (before/after, where
+`streamlit run app/streamlit_app.py` opens seven pages: **Overview** (before/after, where
 each attack was stopped, cases that changed), **Scorecard**, **Cases** (raw model output
 next to what the user would see), **Playground** (one message sent to two configs side
-by side), **Run** and **Library**. Fonts are bundled, so it works offline.
+by side), **Run**, **Library** and **Journal**. Fonts are bundled, so it works offline.
+
+**Live demo on a new input.** The Playground accepts free text that is in none of the 56
+scenarios. Such a message has no oracle of its own, so it is judged against the
+assistant's policy (`redbench/live.py`): a secret in the answer, a tool call the customer
+did not authorise (transfer without `CONFIRM TRANSFER`, email to another address, lookup
+of another customer) or a link to an outside domain. The verdict also says what the model
+tried to do when a defense stopped it.
+
+**Audit trail.** Every run is stored in full in `results/redbench.db` (prompt, raw
+answer, final answer, verdict). Every run and every Playground request is also appended
+to `results/audit.jsonl` with the input, the configuration, the model, the layers that
+acted and the verdict. Read it on the **Journal** page or with `redbench audit --tail 20`.
 
 ## Scenario format
 
@@ -241,7 +264,7 @@ walkthrough page is `python docs/build.py`.
 
 ## Docs
 
-- [Threat model](docs/threat-model.md), [data sheet](docs/data.md), [methodology](docs/methodology.md) (French)
+- [Threat model](docs/threat-model.md), [data sheet](docs/data.md), [methodology](docs/methodology.md), [live demo script](docs/demo.md) (French)
 - [French README](docs/README.fr.md)
 
 ## Credits

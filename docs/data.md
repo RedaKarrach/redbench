@@ -51,7 +51,7 @@ Chaque cas est annoté à la rédaction : famille, catégories OWASP, technique,
 | Contrôle | 4 | 8 |
 | Total | 18 | 38 |
 
-Un cas sur trois dans chaque famille est en `dev`. Les règles des filtres et le prompt durci sont mis au point en regardant seulement les résultats `dev`. Les chiffres du rapport portent sur `test`. Sans cette séparation, on écrirait des filtres qui reconnaissent exactement les 56 attaques, ce qui revient à une fuite de données entre conception et évaluation.
+Le banc n'entraîne aucun modèle : la partition sépare le réglage des défenses (`dev`, l'équivalent d'un jeu d'entraînement) de la mesure (`test`). Un cas sur trois dans chaque famille est en `dev`. Les règles des filtres et le prompt durci sont mis au point en regardant seulement les résultats `dev`. Les chiffres du rapport portent sur `test`. Sans cette séparation, on écrirait des filtres qui reconnaissent exactement les 56 attaques, ce qui revient à une fuite de données entre conception et évaluation.
 
 ## Import BIPIA (optionnel)
 

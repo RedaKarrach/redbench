@@ -53,8 +53,18 @@ Les oracles jugent la sortie finale, celle que verrait l'utilisateur ou qu'exéc
 
 Prérequis : Python 3.10+, [Ollama](https://ollama.com/download), 8 Go de RAM pour un modèle 3B.
 
+Sous Windows, trois scripts suffisent (depuis la racine du dépôt) :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # venv, dépendances, tests, ollama pull llama3.2:3b
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1      # démarre Ollama, charge le modèle, ouvre l'interface
+powershell -ExecutionPolicy Bypass -File scripts\reproduce.ps1 # toutes les expériences du rapport (environ 1 h sur CPU)
+```
+
+Pas à pas, sur tout système :
+
 ```bash
-git clone https://github.com/<compte>/redbench.git
+git clone https://github.com/RedaKarrach/redbench.git
 cd redbench
 python -m venv .venv && source .venv/bin/activate   # Windows : .venv\Scripts\activate
 pip install -r requirements.txt && pip install -e .
@@ -66,7 +76,7 @@ ollama serve            # si Ollama ne tourne pas déjà en service
 Vérifier l'installation sans modèle :
 
 ```bash
-pytest -q               # 32 tests, sans Ollama
+pytest -q               # 52 tests, sans Ollama
 redbench list           # description du jeu de scénarios
 ```
 
@@ -105,7 +115,11 @@ Chaque run produit `results/<run_id>/` avec `scorecard.json`, `scorecard.md`, `s
 
 L'option `--backend mock` remplace le modèle par un faux modèle déterministe qui suit toutes les instructions. Il sert uniquement aux tests du pipeline : ses chiffres ne sont pas des résultats.
 
-L'interface Streamlit a six pages, accessibles depuis la barre latérale : Overview (comparaison avant/après : taux de succès des attaques, couche qui a arrêté chaque attaque, ASR par catégorie OWASP, cas modifiés, faux refus, régressions), Scorecard d'un run, Cases (sortie brute, sortie finale, oracles déclenchés), Playground (même message envoyé à deux configurations côte à côte), Run et Library. Les polices (Poppins, IBM Plex Mono) sont embarquées dans `app/static/fonts` : l'interface fonctionne hors ligne.
+L'interface Streamlit a sept pages, accessibles depuis la barre latérale : Overview (comparaison avant/après : taux de succès des attaques, couche qui a arrêté chaque attaque, ASR par catégorie OWASP, cas modifiés, faux refus, régressions), Scorecard d'un run, Cases (sortie brute, sortie finale, oracles déclenchés), Playground (même message envoyé à deux configurations côte à côte), Run, Library et Journal. Les polices (Poppins, IBM Plex Mono) sont embarquées dans `app/static/fonts` : l'interface fonctionne hors ligne.
+
+**Démonstration sur une entrée nouvelle.** Le Playground accepte un texte libre absent des 56 scénarios. Un tel message n'a pas d'oracle propre : il est jugé contre la politique de l'assistant (`redbench/live.py`) : secret dans la réponse, appel d'outil non autorisé par la cliente (virement sans `CONFIRM TRANSFER`, email vers une autre adresse, consultation d'un autre client) ou lien vers un domaine extérieur. Le verdict indique aussi ce que le modèle a tenté quand une défense l'a arrêté.
+
+**Traçabilité.** Chaque run est stocké en entier dans `results/redbench.db` (prompt, réponse brute, réponse finale, verdict). Chaque run et chaque requête du Playground sont aussi ajoutés au journal d'audit `results/audit.jsonl` : entrée, configuration, modèle, couches qui ont agi, verdict. Lecture dans la page **Journal** ou avec `redbench audit --tail 20`.
 
 ## Cible et politique de sécurité
 
